@@ -19,7 +19,10 @@ const ONESHOT_DUR := {"kick": 0.34, "lob": 0.38, "tackle_quick": 0.55, "tackle_s
 	"perfect_dodge": 0.36, "item": 0.32, "dive": 0.7, "hit": 0.25}
 const KIND_CFG := {
 	"human": {"head": 1.00, "limb": 1.00, "torso": 1.00, "width": 1.00, "leg": 1.00},
-	"fox": {"head": 1.12, "limb": 0.95, "torso": 0.95, "width": 0.95, "leg": 0.96},
+	"ginger": {"head": 1.25, "limb": 1.15, "torso": 0.95, "width": 1.08, "leg": 0.9},
+	"wood": {"head": 1.02, "limb": 0.85, "torso": 0.95, "width": 0.9, "leg": 1.0},
+	"hare": {"head": 1.05, "limb": 0.9, "torso": 0.92, "width": 0.9, "leg": 1.06},
+	"wolf": {"head": 1.1, "limb": 1.05, "torso": 1.05, "width": 1.1, "leg": 1.0},
 	"bear": {"head": 1.12, "limb": 1.18, "torso": 1.05, "width": 1.18, "leg": 0.9},
 }
 const RING_SHADER := """
@@ -191,6 +194,8 @@ func setup(p: Dictionary, t: Dictionary, gear_sel: Dictionary, captain: Variant 
 		"lb": k["limb"] * float(p.get("build", 1.0)), "tb": k["width"] * float(p.get("build", 1.0))}
 	dim["hip"] = 0.06 + dim["thigh"] + dim["shin"]
 	jersey_col = Color.html(t["colors"]["keeper"] if is_keeper else t["colors"]["primary"])
+	if p.get("kind", "") == "ginger":          # el hombre de jengibre es todo galleta
+		jersey_col = Color.html(p["skin"])
 	for key in POSE_KEYS + ROOT_KEYS:
 		pose[key] = 0.0
 	_phase = randf() * TAU
@@ -265,6 +270,11 @@ func _build_rig() -> void:
 	var skin := C(pdef["skin"])
 	var shorts := C(cols["dark"] if is_keeper else cols["shorts"])
 	var socks := jersey_col if is_keeper else C(cols["socks"])
+	var ginger := kind == "ginger"
+	var wood := kind == "wood"
+	if ginger:
+		shorts = skin
+		socks = skin
 	parts["body"] = body
 	_b("body").box(MeshKit.xf(Vector3(0, -0.03, 0)), Vector3(0.46 * tb, 0.2, 0.3 * tb), shorts, "cloth")
 	for side in [["L", -1.0], ["R", 1.0]]:
@@ -276,6 +286,10 @@ func _build_rig() -> void:
 		var knee := _joint("knee" + nm, hip, Vector3(0, -d["thigh"], 0))
 		_b(knee.name).cylinder(Transform3D.IDENTITY, 0.085 * lb, 0.068 * lb, d["shin"], skin, "skin", 10, false, true)
 		_b(knee.name).cylinder(MeshKit.xf(Vector3(0, -d["shin"] * 0.36, 0)), 0.095 * lb, 0.082 * lb, d["shin"] * 0.62, socks, "cloth", 10, true, true)
+		if wood:
+			_b(knee.name).sphere(Transform3D.IDENTITY, Vector3.ONE * 0.1 * lb, skin.darkened(0.25), "plastic", 8, 6)
+		if ginger:
+			_icing_ring(_b(knee.name), Vector3(0, -d["shin"] * 0.55, 0), 0.085 * lb)
 	var chest := _joint("chest", body, Vector3(0, 0.02, 0))
 	_torso(_b("chest"), th, tb)
 	for side in [["L", -1.0], ["R", 1.0]]:
@@ -287,17 +301,36 @@ func _build_rig() -> void:
 		_b(arm.name).cylinder(MeshKit.xf(Vector3(0, -0.12, 0)), 0.07 * lb, 0.064 * lb, 0.16, skin, "skin", 10, false, true)
 		var elbow := _joint("elbow" + nm, arm, Vector3(0, -0.27, 0))
 		_b(elbow.name).cylinder(Transform3D.IDENTITY, 0.064 * lb, 0.054 * lb, 0.24, skin, "skin", 10, false, true)
+		if wood:
+			_b(elbow.name).sphere(Transform3D.IDENTITY, Vector3.ONE * 0.075 * lb, skin.darkened(0.25), "plastic", 8, 6)
+		if ginger:
+			_icing_ring(_b(elbow.name), Vector3(0, -0.17, 0), 0.07 * lb)
 	if is_leader:      # brazalete de capitán
 		_b("armL").cylinder(MeshKit.xf(Vector3(0, -0.04, 0)), 0.092 * lb, 0.092 * lb, 0.08, C("#ffd166"), "plastic", 12, false, true)
 	_b("chest").cylinder(MeshKit.xf(Vector3(0, th - 0.04, 0)), 0.075 * lb, 0.07 * lb, 0.13, skin, "skin", 10, false)
+	if ginger:            # botones de gominola y cuello de glaseado
+		var front := 0.29 * tb * 0.52
+		var gum := [C(cols["primary"]), Color.WHITE, C(cols["primary"])]
+		for i in 3:
+			var y: float = th * (0.28 + 0.24 * i)
+			_b("chest").sphere(MeshKit.xf(Vector3(0, y, front + 0.01)), Vector3(0.05, 0.05, 0.035), gum[i], "glass", 10, 6)
+		_icing_ring(_b("chest"), Vector3(0, th * 0.96, 0), 0.2 * tb, 0.52)
 	var head := _joint("head", chest, Vector3(0, th + 0.05, 0))
 	match kind:
-		"fox":
-			_head_fox(head)
+		"ginger":
+			_head_ginger(head)
+		"wood":
+			_head_wood(head)
+		"hare":
+			_head_hare(head)
+		"wolf":
+			_head_wolf(head)
 		"bear":
 			_head_bear(head)
 		_:
 			_head_human(head)
+	if is_leader and kind != "human":
+		_build_scarf()
 	_flush_builders()
 	_numbers(chest, th, tb)
 
@@ -314,7 +347,7 @@ func _torso(b: MeshKit.Builder, th: float, tb: float) -> void:
 	var rings := 6
 	var r0 := 0.27
 	var r1 := 0.30
-	var sz := 0.66
+	var sz := 0.52 if pdef.get("kind", "") == "ginger" else 0.66
 	var pts: Array = []
 	var nrm: Array = []
 	for i in rings + 1:
@@ -351,7 +384,7 @@ func _torso(b: MeshKit.Builder, th: float, tb: float) -> void:
 
 func _numbers(chest: Node3D, th: float, tb: float) -> void:
 	var acc := C(tdef["colors"]["accent"])
-	if acc.get_luminance() < 0.2 and jersey_col.get_luminance() < 0.25:
+	if (acc.get_luminance() < 0.2 and jersey_col.get_luminance() < 0.25) or pdef.get("kind", "") == "ginger":
 		acc = Color.WHITE
 	for spec in [[-1.0, 0.0034, th * 0.6], [1.0, 0.0016, th * 0.72]]:
 		var l := Label3D.new()
@@ -417,38 +450,138 @@ func _hair(b: MeshKit.Builder, cy: float, R: float, style: String, col: Color) -
 				b.sphere(MeshKit.xf(Vector3(0.7 * R * cos(a), cy + (0.85 + 0.1 * (i % 2)) * R, 0.7 * R * sin(a))), Vector3.ONE * 0.26 * R, col, "matte", 8, 6)
 
 
-## Capitán zorro (personaje original): orejas puntiagudas articuladas, hocico blanco y cola.
-func _head_fox(head: Node3D) -> void:
+## Anillo de glaseado ondulado (puños, tobillos y cuello del hombre de jengibre).
+func _icing_ring(b: MeshKit.Builder, center: Vector3, r: float, sz := 1.0) -> void:
+	var n := 14
+	for i in n:
+		var a := TAU * i / n
+		var y := center.y + 0.018 * sin(a * 4.0)
+		b.sphere(MeshKit.xf(Vector3(center.x + cos(a) * r, y, center.z + sin(a) * r * sz)), Vector3.ONE * 0.022, C("#fff8f0"), "plastic", 6, 4)
+
+
+## Superficie frontal de una cabeza elipsoidal (para pegar detalles encima).
+func _face_z(x: float, y: float, rx: float, ry: float, rz: float) -> float:
+	return rz * sqrt(maxf(0.0, 1.0 - pow(x / rx, 2.0) - pow(y / ry, 2.0)))
+
+
+## Capitán: hombre de jengibre (diseño propio del cuento popular): galleta con glaseado y gominolas.
+func _head_ginger(head: Node3D) -> void:
+	var R: float = dim["R"]
+	var cy := R * 0.95
+	var cookie := C(pdef["skin"])
+	var icing := C("#fff8f0")
+	var b := _b("head")
+	var rx := 1.05 * R
+	var ry := 1.0 * R
+	var rz := 0.66 * R
+	b.sphere(MeshKit.xf(Vector3(0, cy, 0)), Vector3(rx, ry, rz), cookie, "skin", 18, 12)
+	for sx in [-1.0, 1.0]:                       # ojos de caramelo con glaseado
+		var ex: float = sx * 0.36 * R
+		var ey := 0.16 * R
+		var ez := _face_z(ex, ey, rx, ry, rz)
+		b.sphere(MeshKit.xf(Vector3(ex, cy + ey, ez)), Vector3(0.15 * R, 0.17 * R, 0.06 * R), icing, "plastic", 10, 6)
+		b.sphere(MeshKit.xf(Vector3(ex, cy + ey, ez + 0.04 * R)), Vector3(0.08 * R, 0.09 * R, 0.04 * R), C("#2b1a10"), "glass", 8, 6)
+		var cx: float = sx * 0.58 * R
+		b.sphere(MeshKit.xf(Vector3(cx, cy - 0.18 * R, _face_z(cx, -0.18 * R, rx, ry, rz))), Vector3(0.11 * R, 0.08 * R, 0.03 * R), C("#ff8fa3"), "matte", 8, 4)
+	for i in 9:                                    # sonrisa de glaseado
+		var a := lerpf(-1.0, 1.0, i / 8.0)
+		var x := 0.38 * R * a
+		var y := -0.3 * R - 0.12 * R * (1.0 - a * a)
+		b.sphere(MeshKit.xf(Vector3(x, cy + y, _face_z(x, y, rx, ry, rz) + 0.005)), Vector3.ONE * 0.05 * R, icing, "plastic", 6, 4)
+	for i in 11:                                   # ola de glaseado sobre la cabeza
+		var a2 := lerpf(-0.85, 0.85, i / 10.0)
+		var x2 := rx * 0.92 * sin(a2)
+		var y2 := ry * 0.92 * cos(a2)
+		b.sphere(MeshKit.xf(Vector3(x2, cy + y2, rz * 0.35 + 0.03 * R * sin(i * 1.7))), Vector3.ONE * 0.05 * R, icing, "plastic", 6, 4)
+
+
+## Niño de madera con nariz larga y gorro de cucurucho (diseño propio, cuento de Collodi).
+var _nose: Node3D
+
+
+func _head_wood(head: Node3D) -> void:
+	var R: float = dim["R"]
+	var cy := R * 0.92
+	var wood := C(pdef["skin"])
+	var b := _b("head")
+	b.sphere(MeshKit.xf(Vector3(0, cy, 0)), Vector3(R, 1.04 * R, 0.96 * R), wood, "skin", 14, 10)
+	for sx in [-1.0, 1.0]:
+		b.sphere(MeshKit.xf(Vector3(sx * 0.98 * R, cy, 0)), Vector3(0.1 * R, 0.16 * R, 0.1 * R), wood.darkened(0.1), "skin", 8, 6)
+		b.sphere(MeshKit.xf(Vector3(sx * 0.55 * R, cy - 0.22 * R, 0.78 * R)), Vector3(0.12 * R, 0.09 * R, 0.04 * R), C("#ff7f8a"), "matte", 8, 4)
+	_eyes(b, cy, R, 0.86 * R)
+	b.box(MeshKit.xf(Vector3(0, cy - 0.45 * R, 0.86 * R)), Vector3(0.32 * R, 0.04 * R, 0.05 * R), C("#7a2e2e"), "matte")
+	for i in 5:                                    # flequillo pintado
+		b.sphere(MeshKit.xf(Vector3((i - 2) * 0.22 * R, cy + 0.6 * R, 0.62 * R)), Vector3(0.16 * R, 0.12 * R, 0.1 * R), C(pdef["hair"]), "matte", 8, 4)
+	var cap := C(tdef["colors"]["primary"])
+	b.cylinder(MeshKit.xf(Vector3(0, cy + 0.62 * R, -0.08 * R), Vector3(-18, 0, 0)), 0.82 * R, 0.04 * R, 1.25 * R, cap, "cloth", 14)
+	b.sphere(MeshKit.xf(Vector3(0, cy + 1.8 * R, -0.5 * R)), Vector3.ONE * 0.13 * R, Color.WHITE, "cloth", 8, 6)
+	_nose = _joint("nose", head, Vector3(0, cy - 0.05 * R, 0.9 * R))
+	_b("nose").cylinder(MeshKit.xf(Vector3.ZERO, Vector3(90, 0, 0)), 0.075 * R, 0.035 * R, 0.55 * R, wood.darkened(0.05), "skin", 8)
+
+
+## Liebre veloz (la del cuento de la tortuga): orejas largas que rebotan, dientes y bigotes.
+func _head_hare(head: Node3D) -> void:
 	var R: float = dim["R"]
 	var cy := R * 0.9
 	var fur := C(pdef["skin"])
-	var white := C("#fff4e6")
+	var white := C("#fff6ea")
+	var b := _b("head")
+	b.sphere(MeshKit.xf(Vector3(0, cy, 0)), Vector3(0.96 * R, 0.95 * R, 0.95 * R), fur, "skin", 14, 10)
+	for sx in [-1.0, 1.0]:
+		b.sphere(MeshKit.xf(Vector3(sx * 0.28 * R, cy - 0.3 * R, 0.68 * R)), Vector3(0.3 * R, 0.25 * R, 0.25 * R), white, "skin", 10, 6)
+		b.sphere(MeshKit.xf(Vector3(sx * 0.36 * R, cy + 0.18 * R, 0.78 * R)), Vector3(0.15 * R, 0.19 * R, 0.08 * R), C("#2a1a12"), "glass", 8, 6)
+		b.sphere(MeshKit.xf(Vector3(sx * 0.32 * R, cy + 0.26 * R, 0.85 * R)), Vector3.ONE * 0.04 * R, Color.WHITE, "glass", 6, 4)
+		for k in 2:                               # bigotes
+			b.box(MeshKit.xf(Vector3(sx * 0.62 * R, cy - (0.24 + 0.1 * k) * R, 0.78 * R), Vector3(0, 0, sx * (8.0 - 14.0 * k))), Vector3(0.6 * R, 0.015 * R, 0.015 * R), C("#3a2a20"), "matte")
+		var ep := _joint("ear" + ("L" if sx < 0 else "R"), head, Vector3(sx * 0.3 * R, cy + 0.72 * R, -0.05 * R))
+		var eb := _b(ep.name)
+		eb.sphere(MeshKit.xf(Vector3(sx * 0.08 * R, 0.85 * R, 0), Vector3(0, 0, -sx * 10)), Vector3(0.17 * R, 0.9 * R, 0.08 * R), fur, "skin", 10, 8)
+		eb.sphere(MeshKit.xf(Vector3(sx * 0.08 * R, 0.85 * R, 0.05 * R), Vector3(0, 0, -sx * 10)), Vector3(0.1 * R, 0.72 * R, 0.04 * R), C("#ffb3c1"), "skin", 8, 6)
+		_ears.append([ep, sx, 0.0, 0.0])
+	b.sphere(MeshKit.xf(Vector3(0, cy - 0.15 * R, 0.92 * R)), Vector3(0.1 * R, 0.08 * R, 0.06 * R), C("#ff8fa3"), "glass", 8, 6)
+	for sx in [-1.0, 1.0]:
+		b.box(MeshKit.xf(Vector3(sx * 0.055 * R, cy - 0.46 * R, 0.86 * R)), Vector3(0.1 * R, 0.17 * R, 0.04 * R), Color.WHITE, "plastic")
+	_tail = _joint("tail", body, Vector3(0, 0.02, -0.17 * dim["tb"]))
+	_b("tail").sphere(MeshKit.xf(Vector3(0, 0, -0.08)), Vector3.ONE * 0.11, white, "cloth", 10, 8)
+
+
+## Lobo feroz (cuentos populares): hocico largo, colmillos, orejas puntiagudas y cola peluda.
+func _head_wolf(head: Node3D) -> void:
+	var R: float = dim["R"]
+	var cy := R * 0.9
+	var fur := C(pdef["skin"])
+	var light := fur.lightened(0.45)
+	var dark := C(pdef["hair"]).darkened(0.3)
 	var black := C("#15151a")
 	var b := _b("head")
-	b.sphere(MeshKit.xf(Vector3(0, cy, 0)), Vector3(1.02 * R, 0.94 * R, 0.96 * R), fur, "skin", 14, 10)
+	b.sphere(MeshKit.xf(Vector3(0, cy, 0)), Vector3(1.0 * R, 0.95 * R, 0.95 * R), fur, "skin", 14, 10)
+	b.sphere(MeshKit.xf(Vector3(0, cy - 0.2 * R, 0.72 * R)), Vector3(0.34 * R, 0.27 * R, 0.66 * R), light, "skin", 10, 8)
+	b.sphere(MeshKit.xf(Vector3(0, cy - 0.04 * R, 0.78 * R)), Vector3(0.28 * R, 0.2 * R, 0.56 * R), fur, "skin", 10, 8)
+	b.sphere(MeshKit.xf(Vector3(0, cy - 0.06 * R, 1.33 * R)), Vector3(0.15 * R, 0.11 * R, 0.1 * R), black, "glass", 8, 6)
 	for sx in [-1.0, 1.0]:
-		b.sphere(MeshKit.xf(Vector3(sx * 0.5 * R, cy - 0.3 * R, 0.45 * R)), Vector3(0.48 * R, 0.4 * R, 0.45 * R), white, "skin", 10, 8)
-	b.sphere(MeshKit.xf(Vector3(0, cy - 0.2 * R, 0.78 * R)), Vector3(0.36 * R, 0.3 * R, 0.55 * R), white, "skin", 10, 8)
-	b.sphere(MeshKit.xf(Vector3(0, cy - 0.12 * R, 1.3 * R)), Vector3(0.13 * R, 0.1 * R, 0.1 * R), black, "glass", 8, 6)
-	for sx in [-1.0, 1.0]:
-		b.sphere(MeshKit.xf(Vector3(sx * 0.37 * R, cy + 0.18 * R, 0.8 * R)), Vector3(0.15 * R, 0.17 * R, 0.08 * R), C("#ffd23f"), "glass", 8, 6)
-		b.sphere(MeshKit.xf(Vector3(sx * 0.37 * R, cy + 0.17 * R, 0.86 * R)), Vector3(0.05 * R, 0.12 * R, 0.04 * R), black, "glass", 6, 6)
-		var ep := _joint("ear" + ("L" if sx < 0 else "R"), head, Vector3(sx * 0.52 * R, cy + 0.66 * R, -0.05 * R))
+		b.cylinder(MeshKit.xf(Vector3(sx * 0.13 * R, cy - 0.38 * R, 1.08 * R)), 0.045 * R, 0.005 * R, 0.13 * R, Color.WHITE, "plastic", 6, false, true)
+		b.sphere(MeshKit.xf(Vector3(sx * 0.37 * R, cy + 0.2 * R, 0.8 * R)), Vector3(0.15 * R, 0.13 * R, 0.07 * R), C("#ffd23f"), "glass", 8, 6)
+		b.sphere(MeshKit.xf(Vector3(sx * 0.37 * R, cy + 0.19 * R, 0.86 * R)), Vector3(0.06 * R, 0.1 * R, 0.04 * R), black, "glass", 6, 6)
+		b.box(MeshKit.xf(Vector3(sx * 0.37 * R, cy + 0.38 * R, 0.82 * R), Vector3(0, 0, sx * 22)), Vector3(0.34 * R, 0.07 * R, 0.07 * R), dark, "matte")
+		b.cylinder(MeshKit.xf(Vector3(sx * 0.85 * R, cy - 0.3 * R, 0.1 * R), Vector3(0, 0, -sx * 75)), 0.2 * R, 0.01 * R, 0.4 * R, light, "skin", 6)
+		var ep := _joint("ear" + ("L" if sx < 0 else "R"), head, Vector3(sx * 0.5 * R, cy + 0.66 * R, -0.08 * R))
 		var eb := _b(ep.name)
-		eb.cylinder(MeshKit.xf(Vector3.ZERO, Vector3(0, 0, -sx * 12)), 0.3 * R, 0.02 * R, 0.85 * R, fur, "skin", 8)
-		eb.cylinder(MeshKit.xf(Vector3(0, 0.5 * R, 0.05 * R), Vector3(0, 0, -sx * 12)), 0.13 * R, 0.01 * R, 0.4 * R, black, "matte", 6)
-		eb.cylinder(MeshKit.xf(Vector3(0, 0.05 * R, 0.1 * R), Vector3(0, 0, -sx * 12)), 0.17 * R, 0.02 * R, 0.6 * R, white, "skin", 6)
+		eb.cylinder(MeshKit.xf(Vector3.ZERO, Vector3(0, 0, -sx * 14)), 0.3 * R, 0.02 * R, 0.8 * R, fur, "skin", 8)
+		eb.cylinder(MeshKit.xf(Vector3(0, 0.02 * R, 0.1 * R), Vector3(0, 0, -sx * 14)), 0.17 * R, 0.02 * R, 0.55 * R, dark, "matte", 6)
 		_ears.append([ep, sx, 0.0, 0.0])
-	_tail = _joint("tail", body, Vector3(0, 0.0, -0.18 * dim["tb"]))
+	_tail = _joint("tail", body, Vector3(0, 0.0, -0.2 * dim["tb"]))
 	var tb_ := _b("tail")
 	tb_.sphere(MeshKit.xf(Vector3(0, -0.05, -0.22), Vector3(-35, 0, 0)), Vector3(0.12, 0.13, 0.3), fur, "cloth", 10, 8)
 	tb_.sphere(MeshKit.xf(Vector3(0, -0.2, -0.46), Vector3(-50, 0, 0)), Vector3(0.14, 0.15, 0.24), fur, "cloth", 10, 8)
-	tb_.sphere(MeshKit.xf(Vector3(0, -0.33, -0.62), Vector3(-60, 0, 0)), Vector3(0.1, 0.11, 0.14), white, "cloth", 8, 6)
-	# bufanda deportiva (aparece en acciones clave)
+	tb_.sphere(MeshKit.xf(Vector3(0, -0.33, -0.62), Vector3(-60, 0, 0)), Vector3(0.1, 0.11, 0.14), light, "cloth", 8, 6)
+
+
+## Bufanda roja y blanca que aparece en las acciones clave del capitán.
+func _build_scarf() -> void:
 	var chest: Node3D = parts["chest"]
 	var th: float = dim["torso"]
 	var scarf_ring := _joint("scarf0", chest, Vector3(0, th - 0.06, 0))
-	_b("scarf0").cylinder(Transform3D.IDENTITY, 0.16, 0.15, 0.1, C("#d6202b"), "cloth", 12)
+	_b("scarf0").cylinder(Transform3D.IDENTITY, 0.17 * dim["tb"], 0.16 * dim["tb"], 0.1, C("#d6202b"), "cloth", 12)
 	_flair_nodes.append(scarf_ring)
 	var parent: Node3D = chest
 	for j in 4:
@@ -812,7 +945,7 @@ func _signature_frames(key: String) -> Array:
 	var B := Tween.TRANS_BACK
 	var O := Tween.EASE_OUT
 	match key:
-		"vulpi":     # pirueta aérea 360°, orejas y bufanda al viento, estela roja y espiral de viento
+		"jengibre":  # pirueta aérea 360°, bufanda al viento, estela roja y espiral de viento con azúcar
 			return [
 				{"dur": 0.16, "pose": {"kneeL": 55, "kneeR": 55, "hipL": -22, "hipR": -22, "lean": 22, "bodyY": -0.2, "armL": 35, "armR": 35}},
 				{"dur": 0.34, "trans": Q, "ease": O, "pose": {"lift": 1.35, "spin": 360, "hipL": -30, "hipR": 45, "kneeR": 65, "armLz": -80, "armRz": 80, "lean": -8}},
@@ -1020,6 +1153,9 @@ func _update_extras(dt: float) -> void:
 		e[2] += e[3] * dt
 		var ep: Node3D = e[0]
 		ep.rotation = Vector3(deg_to_rad(e[2]), 0, deg_to_rad(e[1] * -6.0 * amp * sin(ph * 2.0 + i)))
+	if _nose:
+		var want := 1.9 if (_vis_charging or flair_on) else 1.0
+		_nose.scale.z = lerpf(_nose.scale.z, want, minf(1.0, dt * 6.0))
 	if _tail:
 		_tail.rotation = Vector3(deg_to_rad(10.0 * amp), deg_to_rad(sin(_clock * 9.0) * (15.0 + 25.0 * amp)), 0)
 	if flair_on:

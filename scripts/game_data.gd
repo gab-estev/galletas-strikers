@@ -157,26 +157,26 @@ const GEAR_CATALOG := {
 
 # ---------------------------------------------------------------------------- los 4 equipos
 # Cada jugador: key, name, number, role (leader|forward|mid|defender|keeper),
-# kind (human|fox|bear), skin (piel o pelaje), hair, hair_style (short|fade|quiff|spiky|mohawk|curly|bald),
+# kind (human|ginger|wood|hare|wolf|bear), skin (piel o pelaje), hair, hair_style (short|fade|quiff|spiky|mohawk|curly|bald),
 # beard, height, build, jersey (patrón propio opcional).
 const TEAMS := [
 	{
-		"id": 0, "key": "vulpi", "name": "Escuadrón Zorro Rojo", "nickname": "Red Fox Strikers", "leader": "Vulpi",
-		"short": "VULPI", "tagline": "Ágil, escurridizo y con efecto.",
+		"id": 0, "key": "jengibre", "name": "Fábula FC", "nickname": "Los del Cuento", "leader": "Hombre de Jengibre",
+		"short": "JENGIBRE", "tagline": "¡Corre, corre, que no me alcanzas!",
 		"style": "Regate, esquivas y tiros colocados con efecto.",
 		"colors": {"primary": "#d6202b", "secondary": "#ffffff", "accent": "#15151a", "dark": "#1a1a20",
-			"shorts": "#15151a", "socks": "#ffffff", "keeper": "#26262e", "trail": "#ff2a2a", "trail2": "#ffffff"},
+			"shorts": "#15151a", "socks": "#ffffff", "keeper": "#26262e", "trail": "#ff2a2a", "trail2": "#fff3e0"},
 		"jersey": "hoops",
 		"stats": {"fuerza": 5, "velocidad": 8, "tiro": 6, "pase": 6, "tecnica": 8},
 		"ai": {"pase_corto": 0.60, "pase_largo": 0.40, "rango_tiro": 0.60, "potencia": 0.50, "regate": 0.95,
 			"presion": 0.55, "bandas": 0.60, "placaje": 0.35, "objetos": 0.70},
 		"players": [
-			{"key": "vulpi", "name": "Vulpi", "number": 3, "role": "leader", "kind": "fox", "skin": "#e2572b", "hair": "#e2572b", "hair_style": "bald", "height": 1.0, "build": 0.95},
-			{"key": "brisa", "name": "Brisa", "number": 5, "role": "mid", "kind": "human", "skin": "#f1c9a5", "hair": "#7a3b1d", "hair_style": "curly", "height": 0.96, "build": 0.95},
-			{"key": "tico", "name": "Tico", "number": 11, "role": "forward", "kind": "human", "skin": "#c98f63", "hair": "#120c09", "hair_style": "spiky", "height": 0.9, "build": 0.9},
-			{"key": "roca", "name": "Roca", "number": 4, "role": "defender", "kind": "human", "skin": "#e0b290", "hair": "#2b1d14", "hair_style": "short", "height": 1.08, "build": 1.15},
+			{"key": "jengibre", "name": "Jengibre", "number": 3, "role": "leader", "kind": "ginger", "skin": "#b8692f", "hair": "#b8692f", "hair_style": "bald", "height": 0.95, "build": 1.0, "jersey": "plain"},
+			{"key": "pinocho", "name": "Pinocho", "number": 5, "role": "mid", "kind": "wood", "skin": "#d9a066", "hair": "#4a2f1b", "hair_style": "bald", "height": 0.95, "build": 0.95},
+			{"key": "liebre", "name": "Liebre", "number": 11, "role": "forward", "kind": "hare", "skin": "#c9a27a", "hair": "#c9a27a", "hair_style": "bald", "height": 0.92, "build": 0.9},
+			{"key": "lobo", "name": "Lobo Feroz", "number": 4, "role": "defender", "kind": "wolf", "skin": "#7d8590", "hair": "#5a6068", "hair_style": "bald", "height": 1.1, "build": 1.15},
 		],
-		"keeper": {"key": "bruno", "name": "Bruno", "number": 1, "role": "keeper", "kind": "bear", "skin": "#7a4e2d", "hair": "#7a4e2d", "hair_style": "bald", "height": 1.12, "build": 1.15},
+		"keeper": {"key": "papa_oso", "name": "Papá Oso", "number": 1, "role": "keeper", "kind": "bear", "skin": "#7a4e2d", "hair": "#7a4e2d", "hair_style": "bald", "height": 1.12, "build": 1.15},
 	},
 	{
 		"id": 1, "key": "messi", "name": "Albiceleste Nova", "nickname": "La Pulga", "leader": "Lionel Messi",
@@ -236,7 +236,7 @@ const TEAMS := [
 
 # Nombre de la animación de disparo potenciado de cada líder (las secuencias están en footballer.gd)
 const SIGNATURE := {
-	"vulpi": "Pirueta Zorro Rojo",
+	"jengibre": "Pirueta de azúcar",
 	"messi": "Zurda de seda",
 	"cr7": "Chilena imperial",
 	"mbappe": "Latigazo eléctrico",

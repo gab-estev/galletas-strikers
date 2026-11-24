@@ -1,6 +1,6 @@
 # Strikers Arena 3D — Godot 4.3
 
-Fútbol arcade 3D 5v5 inspirado en el ritmo de Mario Strikers: Battle League. Tiene 4 equipos, cada uno con su líder, partido rápido y una copa de 4 equipos. Todo es procedural: no usa modelos, texturas ni sonidos externos.
+Fútbol arcade 3D 5v5 inspirado en el ritmo de Mario Strikers: Battle League. Tiene 4 equipos (uno de ellos, Fábula FC, con personajes de cuentos populares en diseño propio), cada uno con su líder, partido rápido y una copa de 4 equipos. Todo es procedural: no usa modelos, texturas ni sonidos externos.
 
 ## Abrir y jugar
 1. Instala **Godot 4.3** o superior, en la versión estándar (no hace falta la .NET).
@@ -29,7 +29,7 @@ Puedes cambiar las asignaciones en *Proyecto → Configuración del proyecto →
 
 ## Disparo potenciado de los líderes
 Si un líder suelta el tiro en la zona dorada dentro del último tercio del campo, ejecuta su animación de 0,65 a 0,9 s. La cámara se acerca y el balón sale en el instante del golpeo:
-- **Vulpi:** pirueta aérea de 360° y espiral de viento roja.
+- **Hombre de Jengibre:** pirueta aérea de 360°, bufanda al viento y espiral de viento roja con azúcar glas.
 - **Messi:** finta, cambio de perfil y zurdazo con rosca y estela celeste y dorada.
 - **Ronaldo:** salto, suspensión, arqueo de espalda y chilena con onda de choque.
 - **Mbappé:** zancada, giro de cadera y latigazo con rayos azul neón.
@@ -55,7 +55,7 @@ scripts/fx.gd            (apoyo) partículas GPU, ondas de choque, rayos y espir
 ```
 
 ## Modelos .glb opcionales
-Si pones `assets/models/<clave>.glb` en el proyecto, ese archivo sustituye al modelo procedural del jugador. Por ejemplo, `messi.glb`, `cr7.glb`, `mbappe.glb` o `vulpi.glb`. Las claves están en `game_data.gd`.
+Si pones `assets/models/<clave>.glb` en el proyecto, ese archivo sustituye al modelo procedural del jugador. Por ejemplo, `messi.glb`, `cr7.glb`, `mbappe.glb` o `jengibre.glb`. Las claves están en `game_data.gd`.
 
 ## Generar el .exe de Windows
 1. En el editor, abre *Editor → Gestionar plantillas de exportación* y descarga las de la versión 4.3. Solo se hace una vez.

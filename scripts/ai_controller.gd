@@ -7,7 +7,7 @@ extends Node
 ## Personalidad en dos capas:
 ##   · NIVEL (Novato / Profesional / Leyenda): reacción, puntería, placajes, uso de objetos, errores.
 ##   · IDENTIDAD del líder (TeamDef.ai): Messi = pase corto y precisión · Ronaldo = potencia y remate lejano ·
-##     Mbappé = bandas y velocidad · Vulpi = regate y esquivas.
+##     Mbappé = bandas y velocidad · Jengibre = regate y esquivas.
 ## Los porteros los controla match_manager.gd.
 
 const GD := preload("res://scripts/game_data.gd")

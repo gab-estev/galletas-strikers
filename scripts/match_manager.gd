@@ -1849,9 +1849,10 @@ func _power_fx(d: Dictionary) -> void:
 		fx.shockwave(p.position, c1, 3.5, 0.35)
 		return
 	match str(p.pdef["key"]):
-		"vulpi":
-			fx.wind_spiral(foot + Vector3.UP * 0.4, dir + Vector3.UP * 0.08, 12.0, Color("#ffe3e3"), 0.8)
+		"jengibre":
+			fx.wind_spiral(foot + Vector3.UP * 0.4, dir + Vector3.UP * 0.08, 12.0, Color("#fff3e0"), 0.8)
 			fx.wind_spiral(foot + Vector3.UP * 0.2, dir, 9.0, c1, 0.6)
+			fx.sparks(foot + Vector3.UP * 0.5, Vector3.UP, Color("#fff3e0"))     # azúcar glas
 		"messi":
 			fx.burst(foot, c2)
 			fx.shockwave(p.position, c2, 4.0, 0.45)
