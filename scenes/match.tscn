@@ -1,0 +1,27 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/match_manager.gd" id="1_mm"]
+[ext_resource type="Script" path="res://scripts/fx.gd" id="2_fx"]
+[ext_resource type="Script" path="res://scripts/stadium_builder.gd" id="3_st"]
+[ext_resource type="Script" path="res://scripts/ball.gd" id="4_ball"]
+[ext_resource type="Script" path="res://scripts/ai_controller.gd" id="5_ai"]
+
+[node name="Match" type="Node3D"]
+script = ExtResource("1_mm")
+
+[node name="FX" type="Node3D" parent="."]
+script = ExtResource("2_fx")
+
+[node name="Stadium" type="Node3D" parent="."]
+script = ExtResource("3_st")
+
+[node name="Ball" type="Node3D" parent="."]
+script = ExtResource("4_ball")
+
+[node name="AI" type="Node" parent="."]
+script = ExtResource("5_ai")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.774, 0.633, 0, -0.633, 0.774, 0, 27, 33)
+current = true
+fov = 52.0
