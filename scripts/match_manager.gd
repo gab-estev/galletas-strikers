@@ -1541,7 +1541,7 @@ func _update_camera(dt: float) -> void:
 	var h := human_team()
 	var ctrl: Footballer = h.controlled if h else null
 	var tx: float = ball.position.x * GD.CAMERA_FOLLOW_X + (ctrl.position.x if ctrl else ball.position.x) * (1.0 - GD.CAMERA_FOLLOW_X)
-	var tz := clampf(ball.position.z * 0.35, -8.0, 8.0)
+	var tz := clampf(ball.position.z * 0.45, -9.0, 9.0)
 	var zoom_t := 1.0
 	var fov_t := GD.CAMERA_FOV
 	if absf(ball.position.x) > GD.HALF_L - GD.PENALTY_AREA.x - 3.0:
@@ -1549,9 +1549,9 @@ func _update_camera(dt: float) -> void:
 	_focus_t = maxf(0.0, _focus_t - dt)
 	if _focus_t > 0.0 and _focus != null:
 		tx = _focus.position.x
-		tz = _focus.position.z * 0.6
-		zoom_t = 0.52
-		fov_t = 42.0
+		tz = _focus.position.z * 0.8
+		zoom_t = 0.5
+		fov_t = 40.0
 	elif state == "goal" and last_scorer != null:
 		tx = last_scorer.position.x
 		tz = last_scorer.position.z * 0.5

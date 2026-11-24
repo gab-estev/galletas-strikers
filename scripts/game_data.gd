@@ -102,9 +102,9 @@ const HYPER_DUEL_TIME := 2.4
 const HYPER_DUEL_PRESSES := 14
 
 # ---------------------------------------------------------------------------- cámara
-const CAMERA_OFFSET := Vector3(0.0, 27.0, 33.0)   # la cámara está en el lado +Z mirando a -Z
-const CAMERA_FOV := 52.0
-const CAMERA_FOLLOW_X := 0.55
+const CAMERA_OFFSET := Vector3(0.0, 19.5, 24.0)   # la cámara está en el lado +Z mirando a -Z
+const CAMERA_FOV := 48.0
+const CAMERA_FOLLOW_X := 0.65
 const CAMERA_SMOOTH := 3.2
 const CAMERA_ZOOM_NEAR_GOAL := 0.78
 const CAMERA_SHAKE_DECAY := 3.0

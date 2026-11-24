@@ -970,7 +970,8 @@ func animate(dt: float, run01: float, sprint: bool) -> void:
 	(parts["head"] as Node3D).rotation.x = deg_to_rad(pose["head"])
 	if _sig_active:
 		visual.position = Vector3(float(_sig_pose["side"]), float(_sig_pose["lift"]), float(_sig_pose["slide"]))
-		visual.rotation = Vector3(deg_to_rad(_sig_pose["pitch"]), deg_to_rad(_sig_pose["spin"]), 0)
+		visual.rotation = Vector3(0, deg_to_rad(_sig_pose["spin"]), 0)
+		body.rotation.x += deg_to_rad(_sig_pose["pitch"])          # la chilena gira sobre la cadera
 	elif vis_state == "airborne":
 		_tumble += dt * 620.0
 		body.rotation.x = deg_to_rad(fmod(_tumble, 360.0))
