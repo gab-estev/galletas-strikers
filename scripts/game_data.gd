@@ -345,6 +345,47 @@ func derive_attrs(st: Dictionary, leader: bool) -> Dictionary:
 	}
 
 
+# ---------------------------------------------------------------------------- Asistente de jugada
+## Pantalla que SUGIERE y deja decidir a quien juega (Proyecto 3, forma «reglas»).
+## Regla: «Tira si estás a assist_max_dist m o menos y hay assist_max_rivals rival o menos cerca; si no, pasa».
+## Son variables para poder cambiar la forma de decidir sin tocar el resto.
+var assist_max_dist := 20.0
+var assist_max_rivals := 1
+const ASSIST_LIMIT := "No sé dónde está el portero ni si tu compañero está desmarcado. Tú decides la jugada en el partido: puedes ignorar esta sugerencia."
+
+
+static func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else ("%.1f" % v)
+
+
+## Devuelve {ok: false, aviso} si la entrada no es válida, o {ok: true, sugerencia, porque, limite, entrada}.
+func assist_suggest(dist_text: String, rivals_text: String) -> Dictionary:
+	var d := dist_text.strip_edges().replace(",", ".")
+	var r := rivals_text.strip_edges()
+	if not d.is_valid_float() or float(d) < 0.0 or float(d) > FIELD_LENGTH:
+		return {"ok": false, "aviso": "Escribe la distancia a la portería en metros, de 0 a 72. No hay sugerencia."}
+	if not r.is_valid_int() or int(r) < 0 or int(r) > 4:
+		return {"ok": false, "aviso": "Escribe cuántos rivales tienes cerca: un número entero de 0 a 4. No hay sugerencia."}
+	var dist := float(d)
+	var riv := int(r)
+	var near_ok := dist <= assist_max_dist
+	var riv_ok := riv <= assist_max_rivals
+	var res := {"ok": true, "limite": ASSIST_LIMIT,
+		"entrada": "%s m de la portería · %d %s cerca" % [_num(dist), riv, "rival" if riv == 1 else "rivales"]}
+	if near_ok and riv_ok:
+		res["sugerencia"] = "Tira a puerta"
+		res["porque"] = "Estás a %s m (%s m o menos) y hay %d %s cerca (%d o menos)." % [_num(dist), _num(assist_max_dist), riv, "rival" if riv == 1 else "rivales", assist_max_rivals]
+	else:
+		res["sugerencia"] = "Pasa a un compañero"
+		var why: Array = []
+		if not near_ok:
+			why.append("Estás a %s m: a más de %s m sugiero pasar." % [_num(dist), _num(assist_max_dist)])
+		if not riv_ok:
+			why.append("Hay %d rivales cerca: con más de %d sugiero pasar." % [riv, assist_max_rivals])
+		res["porque"] = " ".join(why)
+	return res
+
+
 # ---------------------------------------------------------------------------- copa de 4 equipos
 ## Cuadrangular a una vuelta: el humano juega 3 partidos (con gol de oro si hay empate);
 ## el otro partido de cada jornada se simula con un modelo estadístico basado en las estadísticas.

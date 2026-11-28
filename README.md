@@ -12,6 +12,16 @@ Usa el renderizador **Compatibility** (OpenGL 3.3), pensado para gráficas integ
 - **Media:** recomendada para UHD 620.
 - **Alta:** añade las luces de los focos.
 
+## Asistente de jugada (Proyecto 3 · decide por reglas)
+En el menú principal, **Asistente de jugada** sugiere si tirar o pasar y deja decidir a quien juega.
+- **Entrada:** distancia a la portería en metros (de 0 a 72) y rivales cerca (número entero de 0 a 4).
+- **Regla:** tira si estás a 20 m o menos y hay 1 rival o menos cerca; si no, pasa. Los dos cortes están en `game_data.gd` (`assist_max_dist`, `assist_max_rivals`).
+- **Pantalla:** Entrada · Sugerencia · Por qué · Límite y quién decide.
+- **Entrada inválida** (vacía, texto, negativa, fuera de rango o con decimales en los rivales): muestra un aviso y no da sugerencia.
+- **Pruebas guardadas:** 14 m y 1 rival → «Tira a puerta» · 26 m y 1 rival → «Pasa a un compañero» · 10 m y 3 rivales → «Pasa a un compañero».
+
+Los números del asistente son jugadas inventadas.
+
 ## Controles (DualShock 4 por USB o Bluetooth, con respaldo de teclado)
 | Mando | Teclado | Acción |
 |---|---|---|

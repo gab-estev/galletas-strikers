@@ -33,6 +33,7 @@ func _ready() -> void:
 	_build_loading()
 	_build_main_menu()
 	_build_controls()
+	_build_assist()
 	_build_team_select()
 	_build_gear()
 	_build_opponent()
@@ -194,6 +195,8 @@ func go(name_: String) -> void:
 			_refresh_cup()
 		"results":
 			_refresh_results()
+		"assist":
+			_assist_show()
 
 
 # =============================================================================== escena 3D de los menús
@@ -272,14 +275,81 @@ func _build_main_menu() -> void:
 	_rect(s, Vector2(380, 60), Vector2(520, 120), Color(0.03, 0.04, 0.12, 0.7), 18)
 	_label(s, "STRIKERS ARENA 3D", Vector2(640, 100), 54, "neon")
 	_label(s, "Fútbol arcade 5v5 · 4 equipos · 4 líderes", Vector2(640, 150), 20, "muted")
-	_rect(s, Vector2(380, 420), Vector2(520, 290), Color(0.03, 0.04, 0.12, 0.72), 18)
+	_rect(s, Vector2(380, 392), Vector2(520, 318), Color(0.03, 0.04, 0.12, 0.72), 18)
 	_menu(s, "menu", [
 		["Partido rápido", func(): _start_mode("quick")],
 		["Copa de 4 equipos", func(): _start_mode("cup")],
 		["Calidad: " + GameData.quality.capitalize(), null],
+		["Asistente de jugada", func(): go("assist")],
 		["Controles", func(): go("controls")],
 		["Salir", func(): get_tree().quit()],
-	], Vector2(640, 455), 28, 54.0, 460.0)
+	], Vector2(640, 420), 28, 50.0, 460.0)
+
+
+## Asistente de jugada: Entrada · Sugerencia · Por qué · Límite y quién decide (decide por reglas).
+func _build_assist() -> void:
+	var s := _screen("assist")
+	_rect(s, Vector2(150, 24), Vector2(980, 672), Color(0.03, 0.04, 0.12, 0.93), 18)
+	_label(s, "ASISTENTE DE JUGADA", Vector2(640, 62), 34, "neon")
+	_label(s, "¿Tiro o pase? Escribe la jugada y pulsa Sugerir. Al final decides tú.", Vector2(640, 100), 18, "muted")
+	_label(s, "ENTRADA", Vector2(190, 140), 16, "warn", HORIZONTAL_ALIGNMENT_LEFT, 300)
+	_label(s, "Distancia a la portería (m)", Vector2(190, 178), 22, "text", HORIZONTAL_ALIGNMENT_LEFT, 360)
+	_label(s, "Rivales cerca (0 a 4)", Vector2(190, 230), 22, "text", HORIZONTAL_ALIGNMENT_LEFT, 360)
+	var fields: Array = []
+	for k in 2:
+		var le := LineEdit.new()
+		le.position = Vector2(560, 158 + k * 52)
+		le.size = Vector2(200, 42)
+		le.add_theme_font_size_override("font_size", 24)
+		le.placeholder_text = "ej. 14" if k == 0 else "ej. 1"
+		le.text_submitted.connect(func(_t): _assist_run())
+		s.add_child(le)
+		fields.append(le)
+	_hud_refs["assist_fields"] = fields
+	var btn := Button.new()
+	btn.text = "Sugerir"
+	btn.position = Vector2(800, 158)
+	btn.size = Vector2(150, 94)
+	btn.add_theme_font_size_override("font_size", 26)
+	btn.pressed.connect(_assist_run)
+	s.add_child(btn)
+	_hud_refs["assist_aviso"] = _label(s, "", Vector2(640, 290), 22, "bad", HORIZONTAL_ALIGNMENT_CENTER, 900)
+	var y := 330.0
+	var titles := [["SUGERENCIA", "assist_sug", 38], ["POR QUÉ", "assist_why", 21], ["LÍMITE Y QUIÉN DECIDE", "assist_lim", 19]]
+	for t in titles:
+		_label(s, t[0], Vector2(190, y), 16, "warn", HORIZONTAL_ALIGNMENT_LEFT, 400)
+		var l := _label(s, "", Vector2(190, y + 42), t[2], "text", HORIZONTAL_ALIGNMENT_LEFT, 900)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size.y = 70
+		_hud_refs[t[1]] = l
+		y += 110.0
+	_hud_refs["assist_rule"] = _label(s, "", Vector2(640, 660), 16, "muted", HORIZONTAL_ALIGNMENT_CENTER, 940)
+	_label(s, "Esc / Círculo: volver", Vector2(640, 684), 14, "muted")
+
+
+func _assist_show() -> void:
+	(_hud_refs["assist_rule"] as Label).text = "Regla: tira si estás a %s m o menos y hay %d rival o menos cerca; si no, pasa." % [GameData._num(GameData.assist_max_dist), GameData.assist_max_rivals]
+	(_hud_refs["assist_fields"][0] as LineEdit).grab_focus()
+
+
+func _assist_run() -> void:
+	var f: Array = _hud_refs["assist_fields"]
+	var r := GameData.assist_suggest((f[0] as LineEdit).text, (f[1] as LineEdit).text)
+	var aviso: Label = _hud_refs["assist_aviso"]
+	if not r["ok"]:
+		aviso.text = "Aviso: " + str(r["aviso"])
+		aviso.add_theme_color_override("font_color", _c("bad"))
+		for k in ["assist_sug", "assist_why", "assist_lim"]:
+			(_hud_refs[k] as Label).text = ""
+		SoundSynth.play("sync_fail")
+		return
+	aviso.text = "Entrada: " + str(r["entrada"])
+	aviso.add_theme_color_override("font_color", _c("muted"))
+	(_hud_refs["assist_sug"] as Label).text = r["sugerencia"]
+	(_hud_refs["assist_sug"] as Label).add_theme_color_override("font_color", _c("good") if str(r["sugerencia"]).begins_with("Tira") else _c("neon"))
+	(_hud_refs["assist_why"] as Label).text = r["porque"]
+	(_hud_refs["assist_lim"] as Label).text = r["limite"]
+	SoundSynth.play("menu_select")
 
 
 func _start_mode(mode: String) -> void:
@@ -795,6 +865,12 @@ func _process(delta: float) -> void:
 				SoundSynth.play("menu_move")
 				_free_showcase()
 				_show_team(GameData.team_id, GameData.gear, true)
+		"assist":
+			if Input.is_action_just_pressed("menu_back") and not Input.is_key_pressed(KEY_BACKSPACE):
+				SoundSynth.play("menu_back")
+				go("menu")
+			elif Input.is_action_just_pressed("menu_accept") and get_viewport().gui_get_focus_owner() == null:
+				_assist_run()
 		"controls":
 			if Input.is_action_just_pressed("menu_back") or Input.is_action_just_pressed("menu_accept"):
 				SoundSynth.play("menu_back")
