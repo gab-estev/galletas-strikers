@@ -782,6 +782,17 @@ func _do_pass(p: Footballer, lob: bool) -> void:
 	_kick(p, d, speed, vy, 0.0, "lob" if lob else "pass")
 
 
+## Asistente de jugada en vivo: distancia a la portería rival y rivales a 5 m o menos.
+func assist_live(p: Footballer) -> Dictionary:
+	var t: Team = p.team
+	var d := Vector2(t.attack_x() - p.position.x, p.position.z).length()
+	var r := 0
+	for q in t.opponent.players:
+		if Vector2(q.position.x - p.position.x, q.position.z - p.position.z).length() <= GD.ASSIST_NEAR_RADIUS:
+			r += 1
+	return {"d": roundf(d), "r": r, "decision": GameData.assist_decide(roundf(d), r)}
+
+
 func in_danger_zone(p: Footballer) -> bool:
 	var t: Team = p.team
 	return p.position.x * t.side > GD.DANGER_ZONE_X and Vector2(t.attack_x() - p.position.x, p.position.z).length() < GD.DANGER_ZONE_DIST
@@ -1535,6 +1546,7 @@ func _sync_visuals(dt: float, dt_real: float) -> void:
 			pr.node.rotation.y += dt * 4.0
 	_update_camera(dt_real)
 	SoundSynth.set_excitement(stadium.excitement)
+	stadium.set_shot_zone(h != null and GameData.assist_show_zones, h.attack_x() if h else GD.HALF_L, GameData.assist_max_dist)
 
 
 func _update_camera(dt: float) -> void:

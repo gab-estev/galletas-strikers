@@ -286,69 +286,243 @@ func _build_main_menu() -> void:
 	], Vector2(640, 420), 28, 50.0, 460.0)
 
 
-## Asistente de jugada: Entrada · Sugerencia · Por qué · Límite y quién decide (decide por reglas).
+## Media cancha vista desde arriba con las zonas de la regla: verde = tira (si hay 0–1 rivales cerca), azul = pasa.
+class ZonePitch:
+	extends Control
+	const PX := 9.0                       # píxeles por metro
+	var cut := 20.0
+	var mark_d := -1.0                    # distancia escrita (o -1 si no hay)
+	var mark_r := 0
+	var mark_tira := true
+
+	func _draw() -> void:
+		var W := 44.0 * PX
+		var H := 36.0 * PX
+		var o := Vector2((size.x - W) / 2.0, 6.0)
+		var goal := o + Vector2(W / 2.0, 0)
+		draw_rect(Rect2(o, Vector2(W, H)), Color("#2f7d2c"))
+		for i in 6:                                     # franjas de césped
+			if i % 2 == 1:
+				draw_rect(Rect2(o + Vector2(0, i * H / 6.0), Vector2(W, H / 6.0)), Color(0, 0, 0, 0.08))
+		draw_rect(Rect2(o, Vector2(W, H)), Color(0.24, 0.45, 1.0, 0.22))           # todo «pasa»…
+		var r := cut * PX                                                       # …salvo el círculo de «tira»
+		var pts := PackedVector2Array()
+		pts.append(goal)
+		for k in 65:
+			var a := lerpf(0.0, PI, k / 64.0)
+			var pnt := goal + Vector2(cos(a), sin(a)) * r
+			pts.append(Vector2(clampf(pnt.x, o.x, o.x + W), clampf(pnt.y, o.y, o.y + H)))
+		draw_colored_polygon(pts, Color(0.2, 0.95, 0.4, 0.42))
+		draw_arc(goal, r, 0.0, PI, 64, Color(0.75, 1.0, 0.8), 3.0, true)
+		var w := Color(1, 1, 1, 0.85)
+		draw_rect(Rect2(o, Vector2(W, H)), w, false, 2.0)
+		draw_rect(Rect2(goal + Vector2(-13.0 * PX, 0), Vector2(26.0 * PX, 12.0 * PX)), w, false, 2.0)
+		draw_rect(Rect2(goal + Vector2(-7.0 * PX, 0), Vector2(14.0 * PX, 5.0 * PX)), w, false, 2.0)
+		draw_rect(Rect2(goal + Vector2(-5.5 * PX, -5), Vector2(11.0 * PX, 5)), Color.WHITE)
+		draw_string(ThemeDB.fallback_font, goal + Vector2(-40, r + 22 if r < H - 30 else H - 10), "corte %d m" % int(cut), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.85, 1, 0.9))
+		draw_string(ThemeDB.fallback_font, o + Vector2(8, 22), "TIRA (0–1 rivales cerca)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.6, 1, 0.7))
+		draw_string(ThemeDB.fallback_font, o + Vector2(8, H - 10), "PASA", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.7, 0.85, 1))
+		if mark_d >= 0.0:                                                      # tu jugada
+			var pos := goal + Vector2(0, minf(mark_d, 36.0) * PX)
+			for i in mark_r:
+				var a2 := deg_to_rad(-60.0 + 120.0 * (i + 0.5) / maxf(1.0, mark_r))
+				draw_circle(pos + Vector2(sin(a2), -cos(a2)) * 22.0, 6.0, Color("#ff4d6d"))
+			draw_circle(pos, 9.0, Color("#ffd166") if mark_tira else Color("#35e0ff"))
+			draw_circle(pos, 9.0, Color.BLACK, false, 2.0)
+
+
+## Asistente de jugada: Entrada · Sugerencia · Por qué · Límite y quién decide (decide por reglas),
+## con las zonas pintadas en la cancha, un control para mover el corte, pruebas guardadas y evaluación.
 func _build_assist() -> void:
 	var s := _screen("assist")
-	_rect(s, Vector2(150, 24), Vector2(980, 672), Color(0.03, 0.04, 0.12, 0.93), 18)
-	_label(s, "ASISTENTE DE JUGADA", Vector2(640, 62), 34, "neon")
-	_label(s, "¿Tiro o pase? Escribe la jugada y pulsa Sugerir. Al final decides tú.", Vector2(640, 100), 18, "muted")
-	_label(s, "ENTRADA", Vector2(190, 140), 16, "warn", HORIZONTAL_ALIGNMENT_LEFT, 300)
-	_label(s, "Distancia a la portería (m)", Vector2(190, 178), 22, "text", HORIZONTAL_ALIGNMENT_LEFT, 360)
-	_label(s, "Rivales cerca (0 a 4)", Vector2(190, 230), 22, "text", HORIZONTAL_ALIGNMENT_LEFT, 360)
+	_rect(s, Vector2(30, 18), Vector2(1220, 684), Color(0.03, 0.04, 0.12, 0.95), 18)
+	_label(s, "ASISTENTE DE JUGADA", Vector2(640, 48), 32, "neon")
+	_label(s, "¿Tiro o pase? Escribe la jugada y pulsa Sugerir. Al final decides tú.", Vector2(640, 82), 17, "muted")
+	_label(s, "ENTRADA", Vector2(60, 114), 15, "warn", HORIZONTAL_ALIGNMENT_LEFT, 300)
+	_label(s, "Distancia a la portería (m)", Vector2(60, 148), 20, "text", HORIZONTAL_ALIGNMENT_LEFT, 320)
+	_label(s, "Rivales cerca (0 a 4)", Vector2(60, 196), 20, "text", HORIZONTAL_ALIGNMENT_LEFT, 320)
 	var fields: Array = []
 	for k in 2:
 		var le := LineEdit.new()
-		le.position = Vector2(560, 158 + k * 52)
-		le.size = Vector2(200, 42)
-		le.add_theme_font_size_override("font_size", 24)
+		le.position = Vector2(360, 128 + k * 48)
+		le.size = Vector2(130, 40)
+		le.add_theme_font_size_override("font_size", 22)
 		le.placeholder_text = "ej. 14" if k == 0 else "ej. 1"
 		le.text_submitted.connect(func(_t): _assist_run())
 		s.add_child(le)
 		fields.append(le)
 	_hud_refs["assist_fields"] = fields
-	var btn := Button.new()
-	btn.text = "Sugerir"
-	btn.position = Vector2(800, 158)
-	btn.size = Vector2(150, 94)
-	btn.add_theme_font_size_override("font_size", 26)
-	btn.pressed.connect(_assist_run)
-	s.add_child(btn)
-	_hud_refs["assist_aviso"] = _label(s, "", Vector2(640, 290), 22, "bad", HORIZONTAL_ALIGNMENT_CENTER, 900)
-	var y := 330.0
-	var titles := [["SUGERENCIA", "assist_sug", 38], ["POR QUÉ", "assist_why", 21], ["LÍMITE Y QUIÉN DECIDE", "assist_lim", 19]]
-	for t in titles:
-		_label(s, t[0], Vector2(190, y), 16, "warn", HORIZONTAL_ALIGNMENT_LEFT, 400)
-		var l := _label(s, "", Vector2(190, y + 42), t[2], "text", HORIZONTAL_ALIGNMENT_LEFT, 900)
+	_button(s, "Sugerir", Vector2(510, 128), Vector2(120, 88), _assist_run, 24)
+	_hud_refs["assist_aviso"] = _label(s, "", Vector2(60, 244), 18, "bad", HORIZONTAL_ALIGNMENT_LEFT, 580)
+	var y := 276.0
+	for t in [["SUGERENCIA", "assist_sug", 32, 40], ["POR QUÉ", "assist_why", 18, 62], ["LÍMITE Y QUIÉN DECIDE", "assist_lim", 16, 62]]:
+		_label(s, t[0], Vector2(60, y), 15, "warn", HORIZONTAL_ALIGNMENT_LEFT, 400)
+		var l := _label(s, "", Vector2(60, y + 34), t[2], "text", HORIZONTAL_ALIGNMENT_LEFT, 580)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.size.y = 70
+		l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		l.position.y = y + 18
+		l.size.y = t[3]
 		_hud_refs[t[1]] = l
-		y += 110.0
-	_hud_refs["assist_rule"] = _label(s, "", Vector2(640, 660), 16, "muted", HORIZONTAL_ALIGNMENT_CENTER, 940)
-	_label(s, "Esc / Círculo: volver", Vector2(640, 684), 14, "muted")
+		y += 96.0 if t[0] != "SUGERENCIA" else 70.0
+	_hud_refs["btn_tests"] = _button(s, "Pruebas guardadas", Vector2(60, 566), Vector2(280, 44), func(): _assist_report("tests"), 18)
+	_hud_refs["btn_eval"] = _button(s, "Evaluar 10 casos nuevos", Vector2(352, 566), Vector2(288, 44), func(): _assist_report("eval"), 18)
+	_hud_refs["btn_zones"] = _button(s, "", Vector2(60, 618), Vector2(580, 40), _assist_toggle_zones, 17)
+	# derecha: la regla dibujada en la cancha y el control del corte
+	_label(s, "LA REGLA EN LA CANCHA (la portería rival está arriba)", Vector2(670, 114), 15, "warn", HORIZONTAL_ALIGNMENT_LEFT, 560)
+	var pitch := ZonePitch.new()
+	pitch.position = Vector2(670, 126)
+	pitch.size = Vector2(550, 340)
+	pitch.clip_contents = true
+	s.add_child(pitch)
+	_hud_refs["assist_pitch"] = pitch
+	_hud_refs["assist_cut_lbl"] = _label(s, "", Vector2(670, 494), 19, "text", HORIZONTAL_ALIGNMENT_LEFT, 560)
+	var sl := HSlider.new()
+	sl.min_value = GD.ASSIST_DIST_RANGE.x
+	sl.max_value = GD.ASSIST_DIST_RANGE.y
+	sl.step = 1.0
+	sl.value = GameData.assist_max_dist
+	sl.position = Vector2(670, 516)
+	sl.size = Vector2(550, 32)
+	sl.value_changed.connect(_assist_cut_changed)
+	s.add_child(sl)
+	_hud_refs["assist_slider"] = sl
+	var hint := _label(s, "Mueve el corte con el ratón o con las flechas; la pantalla y las zonas del partido usan el nuevo corte.", Vector2(670, 566), 14, "muted", HORIZONTAL_ALIGNMENT_LEFT, 550)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.position.y = 556
+	hint.size = Vector2(550, 44)
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_button(s, "Volver al corte de 20 m", Vector2(670, 618), Vector2(300, 40), func(): sl.value = GD.ASSIST_DEFAULT_DIST, 16)
+	_hud_refs["assist_rule"] = _label(s, "", Vector2(640, 676), 15, "muted", HORIZONTAL_ALIGNMENT_CENTER, 1160)
+	# informe (pruebas guardadas o evaluación) sobre la columna derecha
+	var rep_box := _rect(s, Vector2(660, 104), Vector2(570, 586), Color(0.05, 0.07, 0.18, 0.99), 14)
+	rep_box.visible = false
+	var rt := RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.fit_content = false
+	rt.scroll_active = true
+	rt.position = Vector2(18, 14)
+	rt.size = Vector2(534, 520)
+	rt.add_theme_font_size_override("normal_font_size", 14)
+	rt.add_theme_font_size_override("bold_font_size", 14)
+	rep_box.add_child(rt)
+	_button(rep_box, "Cerrar", Vector2(400, 536), Vector2(150, 40), func(): rep_box.visible = false, 16)
+	_hud_refs["assist_report"] = rep_box
+	_hud_refs["assist_report_txt"] = rt
+	_label(s, "Esc / Círculo: volver", Vector2(1150, 48), 13, "muted", HORIZONTAL_ALIGNMENT_RIGHT, 300)
+
+
+func _button(parent: Control, text: String, pos: Vector2, size: Vector2, cb: Callable, fs := 18) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.position = pos
+	b.size = size
+	b.add_theme_font_size_override("font_size", fs)
+	b.pressed.connect(cb)
+	b.focus_mode = Control.FOCUS_ALL
+	parent.add_child(b)
+	return b
 
 
 func _assist_show() -> void:
-	(_hud_refs["assist_rule"] as Label).text = "Regla: tira si estás a %s m o menos y hay %d rival o menos cerca; si no, pasa." % [GameData._num(GameData.assist_max_dist), GameData.assist_max_rivals]
+	(_hud_refs["assist_slider"] as HSlider).set_value_no_signal(GameData.assist_max_dist)
+	(_hud_refs["assist_report"] as Control).visible = false
+	_assist_refresh_static()
 	(_hud_refs["assist_fields"][0] as LineEdit).grab_focus()
 
 
-func _assist_run() -> void:
+func _assist_refresh_static() -> void:
+	var cut := GameData._num(GameData.assist_max_dist)
+	(_hud_refs["assist_rule"] as Label).text = "Regla: tira si estás a %s m o menos y hay %d rival o menos cerca; si no, pasa." % [cut, GameData.assist_max_rivals]
+	(_hud_refs["assist_cut_lbl"] as Label).text = "Corte de distancia: %s m" % cut
+	(_hud_refs["btn_zones"] as Button).text = "Zonas y aviso en el partido: %s (pulsa para cambiar)" % ("SÍ" if GameData.assist_show_zones else "NO")
+	var pitch: ZonePitch = _hud_refs["assist_pitch"]
+	pitch.cut = GameData.assist_max_dist
+	pitch.queue_redraw()
+
+
+func _assist_cut_changed(v: float) -> void:
+	GameData.assist_max_dist = v
+	_assist_refresh_static()
+	var f: Array = _hud_refs["assist_fields"]
+	if (f[0] as LineEdit).text.strip_edges() != "":
+		_assist_run(true)
+	if (_hud_refs["assist_report"] as Control).visible and _hud_refs.get("assist_report_kind", "") == "eval":
+		_assist_report("eval", true)
+
+
+func _assist_toggle_zones() -> void:
+	GameData.assist_show_zones = not GameData.assist_show_zones
+	SoundSynth.play("menu_move")
+	_assist_refresh_static()
+
+
+func _assist_run(quiet := false) -> void:
 	var f: Array = _hud_refs["assist_fields"]
 	var r := GameData.assist_suggest((f[0] as LineEdit).text, (f[1] as LineEdit).text)
 	var aviso: Label = _hud_refs["assist_aviso"]
+	var pitch: ZonePitch = _hud_refs["assist_pitch"]
 	if not r["ok"]:
 		aviso.text = "Aviso: " + str(r["aviso"])
 		aviso.add_theme_color_override("font_color", _c("bad"))
 		for k in ["assist_sug", "assist_why", "assist_lim"]:
 			(_hud_refs[k] as Label).text = ""
-		SoundSynth.play("sync_fail")
+		pitch.mark_d = -1.0
+		pitch.queue_redraw()
+		if not quiet:
+			SoundSynth.play("sync_fail")
 		return
 	aviso.text = "Entrada: " + str(r["entrada"])
 	aviso.add_theme_color_override("font_color", _c("muted"))
 	(_hud_refs["assist_sug"] as Label).text = r["sugerencia"]
-	(_hud_refs["assist_sug"] as Label).add_theme_color_override("font_color", _c("good") if str(r["sugerencia"]).begins_with("Tira") else _c("neon"))
+	(_hud_refs["assist_sug"] as Label).add_theme_color_override("font_color", _c("good") if r["decision"] == "tira" else _c("neon"))
 	(_hud_refs["assist_why"] as Label).text = r["porque"]
 	(_hud_refs["assist_lim"] as Label).text = r["limite"]
+	pitch.mark_d = float((f[0] as LineEdit).text.strip_edges().replace(",", "."))
+	pitch.mark_r = int((f[1] as LineEdit).text.strip_edges())
+	pitch.mark_tira = r["decision"] == "tira"
+	pitch.queue_redraw()
+	if not quiet:
+		SoundSynth.play("menu_select")
+
+
+func _assist_report(kind: String, keep_open := false) -> void:
+	var box: Control = _hud_refs["assist_report"]
+	if box.visible and _hud_refs.get("assist_report_kind", "") == kind and not keep_open:
+		box.visible = false
+		return
+	_hud_refs["assist_report_kind"] = kind
+	var rt: RichTextLabel = _hud_refs["assist_report_txt"]
+	var t := ""
+	if kind == "tests":
+		var res := GameData.assist_saved_tests()
+		var good := 0
+		t += "[b][color=#35e0ff]PRUEBAS GUARDADAS[/color][/b]\n[color=#8f9bd6]Con la regla por defecto (20 m y 1 rival). Incluyen los bordes 20/21 m y 1/2 rivales.[/color]\n\n"
+		t += "[table=5][cell][b]Distancia  [/b][/cell][cell][b]Rivales  [/b][/cell][cell][b]Esperado  [/b][/cell][cell][b]Obtenido  [/b][/cell][cell][b]Resultado[/b][/cell]"
+		for e in res:
+			good += 1 if e["ok"] else 0
+			t += "[cell]%s m[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell]" % [e["d"], e["r"], e["esperado"], e["obtenido"],
+				"[color=#7bd389]bien[/color]" if e["ok"] else "[color=#ff4d6d]FALLA[/color]"]
+		t += "[/table]\n\n[b]%d de %d bien.[/b]" % [good, res.size()]
+	else:
+		var ev := GameData.assist_evaluate()
+		t += "[b][color=#35e0ff]EVALUACIÓN CON 10 CASOS NUEVOS[/color][/b]\n[color=#8f9bd6]«Real» = lo que marcó más goles en el propio juego: 40 simulaciones tirando y 40 pasando por caso. La línea base responde siempre lo mismo: «tira».[/color]\n\n"
+		t += "[table=4][cell][b]Caso  [/b][/cell][cell][b]Real (goles T/P)  [/b][/cell][cell][b]Regla %s m  [/b][/cell][cell][b]Siempre tira[/b][/cell]" % GameData._num(GameData.assist_max_dist)
+		for e in ev["rows"]:
+			var ok_r: bool = e["regla"] == e["real"]
+			var ok_b: bool = e["base"] == e["real"]
+			t += "[cell]%s m · %d riv.[/cell][cell]%s (%d/%d)[/cell][cell]%s[/cell][cell]%s[/cell]" % [GameData._num(e["d"]), e["r"], e["real"], e["gol_tirando"], e["gol_pasando"],
+				("[color=#7bd389]%s[/color]" if ok_r else "[color=#ff4d6d]%s (mal)[/color]") % e["regla"],
+				("[color=#7bd389]%s[/color]" if ok_b else "[color=#ff4d6d]%s (mal)[/color]") % e["base"]]
+		t += "[/table]\n\n[b]Errores de la regla (corte %s m): %d de %d · Línea base «siempre tira»: %d de %d[/b]\n" % [GameData._num(GameData.assist_max_dist), ev["err_regla"], ev["total"], ev["err_base"], ev["total"]]
+		if ev["err_regla"] < ev["err_base"]:
+			t += "[color=#7bd389]Con este corte la regla le gana a la línea base.[/color]\n"
+		elif ev["err_regla"] == ev["err_base"]:
+			t += "[color=#ffd166]Con este corte la regla empata con la línea base.[/color]\n"
+		else:
+			t += "[color=#ff4d6d]Con este corte la línea base le gana a la regla.[/color]\n"
+		t += "[color=#8f9bd6]Mueve el corte con el control para ver cómo cambian los errores. Si eliges el corte mirando estos mismos 10 casos, necesitarás casos nuevos para comprobarlo.[/color]"
+	rt.text = t
+	box.visible = true
 	SoundSynth.play("menu_select")
 
 
@@ -686,6 +860,8 @@ func _build_hud() -> void:
 	_hud_refs["charge"] = _bar(cb, Vector2(494, 646), Vector2(292, 10), Color.WHITE)
 	_label(cb, "CARGA · suelta en la zona dorada", Vector2(640, 678), 14, "muted")
 	_hud_refs["charge_box"] = cb
+	# aviso del asistente cuando tienes el balón (sugiere; decides tú)
+	_hud_refs["assist_hint"] = _label(hud, "", Vector2(640, 604), 20, "text")
 	# textos centrales
 	_hud_refs["big"] = _label(hud, "", Vector2(640, 250), 96, "text")
 	_hud_refs["mid"] = _label(hud, "", Vector2(640, 330), 30, "warn")
@@ -799,6 +975,12 @@ func _update_hud(delta: float) -> void:
 		(_hud_refs["charge_box"] as Control).visible = charging
 		if charging:
 			_set_bar(_hud_refs["charge"], p.charge, Color("#ffd166") if m.is_sweet(p.charge) else Color.WHITE)
+	var hint: Label = _hud_refs["assist_hint"]
+	hint.text = ""
+	if p and GameData.assist_show_zones and m.state == "playing" and m.ball.holder == p and p.charging == "":
+		var a := m.assist_live(p)
+		hint.text = "Asistente: %s · %s m, %d %s cerca · decides tú" % ["TIRA" if a["decision"] == "tira" else "PASA", GameData._num(a["d"]), a["r"], "rival" if a["r"] == 1 else "rivales"]
+		hint.add_theme_color_override("font_color", _c("good") if a["decision"] == "tira" else _c("neon"))
 	var meter: MeterArc = _hud_refs["meter"]
 	meter.visible = m.state == "meter" and not m.sync.is_empty()
 	(_hud_refs["meter_lbl"] as Label).visible = meter.visible
@@ -868,7 +1050,10 @@ func _process(delta: float) -> void:
 		"assist":
 			if Input.is_action_just_pressed("menu_back") and not Input.is_key_pressed(KEY_BACKSPACE):
 				SoundSynth.play("menu_back")
-				go("menu")
+				if (_hud_refs["assist_report"] as Control).visible:
+					(_hud_refs["assist_report"] as Control).visible = false
+				else:
+					go("menu")
 			elif Input.is_action_just_pressed("menu_accept") and get_viewport().gui_get_focus_owner() == null:
 				_assist_run()
 		"controls":

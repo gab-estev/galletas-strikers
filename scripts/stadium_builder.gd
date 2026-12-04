@@ -12,6 +12,9 @@ render_mode diffuse_lambert, specular_disabled;
 uniform float half_len = 38.0;
 uniform float half_wid = 24.0;
 uniform float stripes = 14.0;
+uniform float zone_on = 0.0;      // zonas del Asistente de jugada
+uniform float zone_x = 36.0;      // x de la portería que ataca el jugador
+uniform float zone_r = 20.0;      // corte de distancia (m)
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -44,6 +47,14 @@ void fragment() {
 		m = max(m, box_line(p, vec2(sd * 33.5, 0.0), vec2(2.5, 7.0), w));
 		m = max(m, 1.0 - smoothstep(0.24, 0.29, length(p - vec2(sd * 27.5, 0.0))));
 		m = max(m, ln(length(p - vec2(sd * 27.5, 0.0)) - 6.0, w) * step(sd * p.x, 24.0));
+	}
+	if (zone_on > 0.5) {
+		float inside_field = step(abs(p.x), field.x) * step(abs(p.y), field.y);
+		float dz = length(p - vec2(zone_x, 0.0)) - zone_r;
+		float shoot = step(dz, 0.0) * inside_field;
+		c = mix(c, vec3(0.25, 0.95, 0.45), 0.22 * shoot);
+		float ring = ln(dz, 0.16) * inside_field * step(0.0, sign(zone_x) * (p.x - 0.0));
+		c = mix(c, vec3(0.45, 1.0, 0.3), ring * 0.8);
 	}
 	ALBEDO = mix(c, vec3(0.92), m * 0.92);
 	ROUGHNESS = 0.95;
@@ -136,6 +147,7 @@ void sky() {
 
 var fx: FX
 var excitement := 0.0
+var _grass_mat: ShaderMaterial
 var _fence_mats: Array = []
 var _fence_flash := 0.0
 var _segments: Array = []
@@ -205,6 +217,7 @@ func _build_ground() -> void:
 	mat.shader = sh
 	var mi := MeshKit.mesh_instance(self, pm, Vector3.ZERO, false)
 	mi.material_override = mat
+	_grass_mat = mat
 	var outer := PlaneMesh.new()
 	outer.size = Vector2(GD.BOUND_X * 2.0 + 120.0, GD.BOUND_Z * 2.0 + 110.0)
 	var om := StandardMaterial3D.new()
@@ -254,6 +267,14 @@ func _build_goal(side: int) -> void:
 		mi.rotation_degrees = s[2]
 		mi.material_override = m
 		_nets[side].append(m)
+
+
+## Pinta en la cancha la zona donde el Asistente sugiere tirar (círculo de radio `radius` alrededor de la portería).
+func set_shot_zone(on: bool, goal_x: float, radius: float) -> void:
+	if _grass_mat:
+		_grass_mat.set_shader_parameter("zone_on", 1.0 if on else 0.0)
+		_grass_mat.set_shader_parameter("zone_x", goal_x)
+		_grass_mat.set_shader_parameter("zone_r", radius)
 
 
 func goal_scored(side: int) -> void:

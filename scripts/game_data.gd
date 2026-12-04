@@ -351,11 +351,78 @@ func derive_attrs(st: Dictionary, leader: bool) -> Dictionary:
 ## Son variables para poder cambiar la forma de decidir sin tocar el resto.
 var assist_max_dist := 20.0
 var assist_max_rivals := 1
+const ASSIST_DEFAULT_DIST := 20.0
+const ASSIST_DIST_RANGE := Vector2(5.0, 40.0)   # el control deslizante mueve el corte entre 5 y 40 m
+const ASSIST_NEAR_RADIUS := 5.0                  # «rival cerca» = a 5 m o menos (para el aviso en el partido)
+var assist_show_zones := true                    # pintar en la cancha las zonas de tirar / pasar
 const ASSIST_LIMIT := "No sé dónde está el portero ni si tu compañero está desmarcado. Tú decides la jugada en el partido: puedes ignorar esta sugerencia."
 
 
 static func _num(v: float) -> String:
 	return str(int(v)) if is_equal_approx(v, roundf(v)) else ("%.1f" % v)
+
+
+var res_decision := ""
+
+
+## La regla en sí: "tira" o "pasa". Con cut < 0 usa el corte actual (el del control deslizante).
+func assist_decide(dist: float, riv: int, cut := -1.0) -> String:
+	var c := assist_max_dist if cut < 0.0 else cut
+	return "tira" if dist <= c and riv <= assist_max_rivals else "pasa"
+
+
+## Pruebas guardadas (incluye los bordes 20/21 m y 1/2 rivales). Usan la regla por defecto: 20 m y 1 rival.
+const ASSIST_SAVED_TESTS := [
+	{"d": "14", "r": "1", "esperado": "tira"},
+	{"d": "26", "r": "1", "esperado": "pasa"},
+	{"d": "10", "r": "3", "esperado": "pasa"},
+	{"d": "20", "r": "1", "esperado": "tira"},
+	{"d": "21", "r": "1", "esperado": "pasa"},
+	{"d": "20.5", "r": "1", "esperado": "pasa"},
+	{"d": "14", "r": "2", "esperado": "pasa"},
+	{"d": "20", "r": "2", "esperado": "pasa"},
+]
+
+
+func assist_saved_tests() -> Array:
+	var out: Array = []
+	for t in ASSIST_SAVED_TESTS:
+		var got := assist_decide(float(t["d"]), int(t["r"]), ASSIST_DEFAULT_DIST)
+		out.append({"d": t["d"], "r": t["r"], "esperado": t["esperado"], "obtenido": got, "ok": got == t["esperado"]})
+	return out
+
+
+## 10 casos NUEVOS (no usados al diseñar la regla). «real» es lo que funcionó mejor en el propio juego:
+## cada jugada se simuló 40 veces tirando y 40 pasando (tools/evaluar_casos.tscn) y gana la que marcó más goles.
+const ASSIST_CASES := [
+	{"d": 8.0, "r": 0, "real": "pasa", "gol_tirando": 8, "gol_pasando": 12, "n": 40},
+	{"d": 12.0, "r": 2, "real": "pasa", "gol_tirando": 3, "gol_pasando": 6, "n": 40},
+	{"d": 16.0, "r": 1, "real": "tira", "gol_tirando": 9, "gol_pasando": 4, "n": 40},
+	{"d": 19.0, "r": 0, "real": "tira", "gol_tirando": 13, "gol_pasando": 8, "n": 40},
+	{"d": 22.0, "r": 1, "real": "tira", "gol_tirando": 11, "gol_pasando": 2, "n": 40},
+	{"d": 25.0, "r": 0, "real": "tira", "gol_tirando": 16, "gol_pasando": 11, "n": 40},
+	{"d": 28.0, "r": 2, "real": "pasa", "gol_tirando": 4, "gol_pasando": 7, "n": 40},
+	{"d": 32.0, "r": 1, "real": "tira", "gol_tirando": 7, "gol_pasando": 4, "n": 40},
+	{"d": 17.0, "r": 3, "real": "pasa", "gol_tirando": 2, "gol_pasando": 2, "n": 40},
+	{"d": 35.0, "r": 0, "real": "tira", "gol_tirando": 9, "gol_pasando": 5, "n": 40},
+]
+
+
+## Compara la regla (con el corte indicado) y la línea base «siempre tira» contra la realidad simulada.
+func assist_evaluate(cut := -1.0) -> Dictionary:
+	var rows: Array = []
+	var err_rule := 0
+	var err_base := 0
+	for c in ASSIST_CASES:
+		if not c.has("real"):
+			continue
+		var rule := assist_decide(float(c["d"]), int(c["r"]), cut)
+		var base := "tira"
+		err_rule += 0 if rule == c["real"] else 1
+		err_base += 0 if base == c["real"] else 1
+		rows.append({"d": c["d"], "r": c["r"], "real": c["real"], "regla": rule, "base": base,
+			"gol_tirando": c.get("gol_tirando", 0), "gol_pasando": c.get("gol_pasando", 0), "n": c.get("n", 0)})
+	return {"rows": rows, "err_regla": err_rule, "err_base": err_base, "total": rows.size()}
 
 
 ## Devuelve {ok: false, aviso} si la entrada no es válida, o {ok: true, sugerencia, porque, limite, entrada}.
@@ -370,7 +437,8 @@ func assist_suggest(dist_text: String, rivals_text: String) -> Dictionary:
 	var riv := int(r)
 	var near_ok := dist <= assist_max_dist
 	var riv_ok := riv <= assist_max_rivals
-	var res := {"ok": true, "limite": ASSIST_LIMIT,
+	res_decision = assist_decide(dist, riv)
+	var res := {"ok": true, "limite": ASSIST_LIMIT, "decision": res_decision,
 		"entrada": "%s m de la portería · %d %s cerca" % [_num(dist), riv, "rival" if riv == 1 else "rivales"]}
 	if near_ok and riv_ok:
 		res["sugerencia"] = "Tira a puerta"
